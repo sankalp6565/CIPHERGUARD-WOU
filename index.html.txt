@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CipherGuard — Security Command Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @property --angle{
+    syntax:'<angle>';
+    inherits:false;
+    initial-value:0deg;
+  }
+
+  :root{
+    --bg:#05070a;
+    --panel:#0b0f16;
+    --panel-2:#0e131c;
+    --line:#1b2330;
+    --text:#dfe6f0;
+    --muted:#7c8aa0;
+    --cyan:#00f0ff;
+    --magenta:#ff2ee6;
+    --lime:#39ff88;
+    --blue:#4d7bff;
+    --amber:#ffb020;
+    --red:#ff3b5c;
+    --grad: conic-gradient(from var(--angle), var(--cyan), var(--magenta), var(--lime), var(--blue), var(--cyan));
+    --font-display:'JetBrains Mono', monospace;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'Share Tech Mono', monospace;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+
+  html{scroll-behavior:smooth;}
+
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    min-height:100vh;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  /* ---------- background decoration ---------- */
+  #matrix{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    opacity:0.16;
+    pointer-events:none;
+  }
+  .glow-orb{
+    position:fixed;
+    width:46vw;
+    height:46vw;
+    border-radius:50%;
+    filter:blur(120px);
+    z-index:0;
+    pointer-events:none;
+    opacity:0.22;
+  }
+  .glow-orb.one{ background:var(--cyan); top:-14vw; left:-10vw; animation:float1 18s ease-in-out infinite; }
+  .glow-orb.two{ background:var(--magenta); bottom:-16vw; right:-12vw; animation:float2 22s ease-in-out infinite; }
+  .glow-orb.three{ background:var(--lime); top:40vh; right:-14vw; animation:float1 26s ease-in-out infinite reverse; opacity:0.14;}
+  @keyframes float1{ 0%,100%{transform:translate(0,0);} 50%{transform:translate(3vw,4vw);} }
+  @keyframes float2{ 0%,100%{transform:translate(0,0);} 50%{transform:translate(-3vw,-3vw);} }
+
+  .scanlines{
+    position:fixed; inset:0; z-index:1; pointer-events:none;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.015) 0px,
+      rgba(255,255,255,0.015) 1px,
+      transparent 2px,
+      transparent 3px
+    );
+    mix-blend-mode:overlay;
+  }
+
+  .grid-overlay{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(77,123,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(77,123,255,0.05) 1px, transparent 1px);
+    background-size:42px 42px;
+    -webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 75%);
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 75%);
+  }
+
+  main, header, footer{ position:relative; z-index:2; }
+
+  ::selection{ background:var(--magenta); color:#000; }
+
+  /* ---------- scrollbar ---------- */
+  ::-webkit-scrollbar{ width:10px; }
+  ::-webkit-scrollbar-track{ background:var(--bg); }
+  ::-webkit-scrollbar-thumb{ background:linear-gradient(var(--cyan),var(--magenta)); border-radius:6px; }
+
+  /* ---------- header ---------- */
+  header{
+    position:sticky; top:0; z-index:50;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px clamp(18px,4vw,48px);
+    background:rgba(5,7,10,0.78);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .logo{
+    display:flex; align-items:center; gap:10px;
+    font-family:var(--font-display);
+    font-weight:800; letter-spacing:0.5px;
+    font-size:18px;
+  }
+  .logo .mark{
+    width:34px; height:34px; border-radius:9px;
+    display:grid; place-items:center;
+    background:var(--panel-2);
+    position:relative;
+    font-size:15px;
+    color:#fff;
+  }
+  .logo .mark::before{
+    content:''; position:absolute; inset:-2px; border-radius:11px; padding:2px;
+    background:var(--grad);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask-composite:exclude;
+    animation:spin 5s linear infinite;
+  }
+  @keyframes spin{ to{ --angle:360deg; } }
+  .logo .status-dot{
+    width:7px; height:7px; border-radius:50%; background:var(--lime);
+    box-shadow:0 0 8px var(--lime);
+    animation:pulse 2s ease-in-out infinite;
+    margin-left:2px;
+  }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+
+  nav{ display:flex; gap:6px; align-items:center; }
+  nav a{
+    color:var(--muted); text-decoration:none; font-size:13px;
+    font-family:var(--font-display); letter-spacing:0.3px;
+    padding:8px 14px; border-radius:7px; transition:all 0.2s;
+    border:1px solid transparent;
+  }
+  nav a:hover{ color:var(--text); border-color:var(--line); background:var(--panel-2); }
+  .nav-toggle{ display:none; }
+
+  /* ---------- layout helpers ---------- */
+  .wrap{ max-width:1180px; margin:0 auto; padding:0 clamp(18px,4vw,48px); }
+  .section{ padding:96px 0; position:relative; }
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:8px;
+    font-family:var(--font-display); font-size:12px; letter-spacing:2px;
+    color:var(--cyan); text-transform:uppercase; margin-bottom:16px;
+  }
+  .eyebrow::before{ content:''; width:22px; height:1px; background:var(--cyan); box-shadow:0 0 6px var(--cyan); }
+  h2{
+    font-family:var(--font-display); font-size:clamp(26px,3.6vw,40px);
+    font-weight:700; letter-spacing:-0.5px; margin-bottom:14px;
+  }
+  .lede{ color:var(--muted); font-size:16px; max-width:640px; line-height:1.65; margin-bottom:48px; }
+
+  /* RGB-bordered panel, the signature element */
+  .rgb-panel{
+    position:relative;
+    background:var(--panel);
+    border-radius:16px;
+    padding:2px;
+    background:var(--grad);
+    animation:spin 6s linear infinite;
+  }
+  .rgb-panel > .inner{
+    background:var(--panel);
+    border-radius:14px;
+    padding:32px;
+    height:100%;
+  }
+  .rgb-panel.slow{ animation-duration:11s; }
+  .rgb-panel.static{ animation:none; }
+
+  .card{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:26px;
+    transition:transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+  .card:hover{ transform:translateY(-4px); border-color:rgba(0,240,255,0.35); box-shadow:0 12px 30px rgba(0,240,255,0.06); }
+
+  /* ---------- hero ---------- */
+  .hero{
+    padding:110px 0 70px;
+    text-align:center;
+  }
+  .hero .eyebrow{ justify-content:center; }
+  .hero h1{
+    font-family:var(--font-display);
+    font-size:clamp(34px,6vw,64px);
+    font-weight:800;
+    line-height:1.05;
+    letter-spacing:-1px;
+    margin-bottom:20px;
+  }
+  .hero h1 .accent{
+    background:var(--grad);
+    animation:spin 5s linear infinite;
+    -webkit-background-clip:text;
+    background-clip:text;
+    -webkit-text-fill-color:transparent;
+  }
+  .hero p.sub{
+    max-width:620px; margin:0 auto 30px; color:var(--muted);
+    font-size:17px; line-height:1.6;
+  }
+  .badge-row{ display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .badge{
+    font-family:var(--font-mono); font-size:12.5px; color:var(--lime);
+    border:1px solid rgba(57,255,136,0.35); background:rgba(57,255,136,0.06);
+    padding:6px 12px; border-radius:20px; letter-spacing:0.4px;
+  }
+
+  /* ---------- password checker ---------- */
+  .checker-grid{ display:grid; grid-template-columns:1.15fr 0.85fr; gap:24px; align-items:start; }
+  @media(max-width:900px){ .checker-grid{ grid-template-columns:1fr; } }
+
+  .pw-input-wrap{ position:relative; margin-bottom:20px; }
+  #pw-input{
+    width:100%; padding:16px 52px 16px 16px;
+    background:#060a10; border:1px solid var(--line); border-radius:10px;
+    color:var(--text); font-family:var(--font-mono); font-size:17px; letter-spacing:1px;
+    outline:none; transition:border-color 0.2s, box-shadow 0.2s;
+  }
+  #pw-input:focus{ border-color:var(--cyan); box-shadow:0 0 0 3px rgba(0,240,255,0.12); }
+  .toggle-vis{
+    position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    background:none; border:none; color:var(--muted); cursor:pointer;
+    font-family:var(--font-display); font-size:11px; letter-spacing:1px;
+    padding:6px 8px;
+  }
+  .toggle-vis:hover{ color:var(--cyan); }
+
+  .strength-meter{ height:8px; border-radius:6px; background:#131a24; overflow:hidden; margin-bottom:10px; display:flex; gap:3px; }
+  .strength-meter .seg{ flex:1; background:#131a24; transition:background 0.3s; }
+  .strength-label-row{ display:flex; justify-content:space-between; align-items:center; margin-bottom:26px; }
+  .strength-label{ font-family:var(--font-display); font-weight:700; font-size:14px; }
+  .entropy-val{ font-family:var(--font-mono); color:var(--muted); font-size:13px; }
+
+  .checks-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:28px; }
+  @media(max-width:520px){ .checks-grid{ grid-template-columns:repeat(2,1fr); } }
+  .chk{
+    border:1px solid var(--line); border-radius:9px; padding:11px 12px;
+    background:#080c12; font-size:12px;
+  }
+  .chk .k{ color:var(--muted); font-family:var(--font-display); font-size:10.5px; letter-spacing:0.5px; text-transform:uppercase; display:block; margin-bottom:4px; }
+  .chk .v{ font-family:var(--font-mono); font-size:14px; }
+  .chk.ok .v{ color:var(--lime); }
+  .chk.bad .v{ color:var(--red); }
+
+  .feedback-box{
+    border:1px solid var(--line); border-radius:10px; padding:16px 18px;
+    background:#080c12; font-size:14px; line-height:1.7; color:var(--text);
+    margin-bottom:26px; min-height:60px;
+  }
+  .feedback-box ul{ padding-left:18px; }
+  .feedback-box li{ margin-bottom:4px; color:var(--muted); }
+
+  table.crack-table{ width:100%; border-collapse:collapse; font-size:13px; }
+  table.crack-table th, table.crack-table td{
+    text-align:left; padding:10px 8px; border-bottom:1px solid var(--line);
+  }
+  table.crack-table th{ font-family:var(--font-display); font-size:11px; letter-spacing:0.5px; color:var(--muted); text-transform:uppercase; }
+  table.crack-table td.time{ font-family:var(--font-mono); color:var(--cyan); }
+
+  .gen-row{ display:flex; gap:10px; align-items:center; margin-top:18px; flex-wrap:wrap; }
+  input[type=range]{ flex:1; accent-color:var(--cyan); }
+  .btn{
+    font-family:var(--font-display); font-size:13px; letter-spacing:0.5px;
+    padding:12px 18px; border-radius:9px; border:1px solid transparent;
+    cursor:pointer; transition:all 0.2s; text-transform:uppercase; font-weight:700;
+  }
+  .btn-primary{
+    background:var(--grad); animation:spin 5s linear infinite; color:#04070a;
+    background-clip:padding-box;
+    position:relative;
+  }
+  .btn-primary span{ position:relative; z-index:1; background:#0a1a1c; color:#fff; display:block; margin:2px; padding:9px 16px; border-radius:7px; }
+  .btn-ghost{ background:transparent; border:1px solid var(--line); color:var(--muted); }
+  .btn-ghost:hover{ border-color:var(--cyan); color:var(--cyan); }
+  #gen-output{
+    margin-top:14px; font-family:var(--font-mono); font-size:16px; letter-spacing:1px;
+    padding:14px 16px; border:1px dashed var(--line); border-radius:8px; background:#060a10;
+    word-break:break-all; color:var(--lime); min-height:20px;
+  }
+
+  /* ---------- threat detection ---------- */
+  .analyzer{ display:grid; grid-template-columns:1fr; gap:20px; }
+  textarea#threat-input{
+    width:100%; min-height:110px; resize:vertical;
+    background:#060a10; border:1px solid var(--line); border-radius:10px;
+    color:var(--text); font-family:var(--font-mono); font-size:14px; padding:14px 16px;
+    outline:none; line-height:1.6;
+  }
+  textarea#threat-input:focus{ border-color:var(--magenta); box-shadow:0 0 0 3px rgba(255,46,230,0.1); }
+
+  .risk-gauge-row{ display:grid; grid-template-columns:220px 1fr; gap:28px; align-items:center; margin-top:22px; }
+  @media(max-width:700px){ .risk-gauge-row{ grid-template-columns:1fr; justify-items:center; } }
+  .gauge-wrap{ position:relative; width:200px; height:200px; }
+  .gauge-wrap svg{ transform:rotate(-90deg); }
+  .gauge-bg{ fill:none; stroke:#131a24; stroke-width:14; }
+  .gauge-fg{ fill:none; stroke-width:14; stroke-linecap:round; transition:stroke-dasharray 0.6s ease, stroke 0.6s ease; }
+  .gauge-center{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .gauge-center .num{ font-family:var(--font-display); font-size:34px; font-weight:800; }
+  .gauge-center .lbl{ font-family:var(--font-display); font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin-top:2px; }
+
+  .signal-list{ display:flex; flex-direction:column; gap:9px; }
+  .signal{
+    display:flex; align-items:center; gap:10px;
+    border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+    font-size:13px; background:#080c12;
+  }
+  .signal .dot{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .signal .dot.hit{ background:var(--red); box-shadow:0 0 6px var(--red); }
+  .signal .dot.clear{ background:var(--lime); box-shadow:0 0 6px var(--lime); }
+  .signal .txt{ color:var(--muted); }
+  .signal .txt b{ color:var(--text); font-weight:600; }
+
+  /* ---------- vulnerability assessment ---------- */
+  .vuln-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:28px; }
+  @media(max-width:800px){ .vuln-grid{ grid-template-columns:1fr; } }
+  .vuln-q{
+    display:flex; align-items:flex-start; gap:12px;
+    border:1px solid var(--line); border-radius:10px; padding:14px 16px;
+    background:#080c12; cursor:pointer; transition:border-color 0.2s, background 0.2s;
+  }
+  .vuln-q:hover{ border-color:rgba(77,123,255,0.4); }
+  .vuln-q input{ margin-top:3px; accent-color:var(--magenta); width:16px; height:16px; flex-shrink:0; }
+  .vuln-q .q-txt{ font-size:13.5px; line-height:1.5; }
+  .vuln-q .q-weight{ display:block; font-family:var(--font-mono); font-size:11px; color:var(--muted); margin-top:3px; }
+
+  .vuln-result{
+    display:grid; grid-template-columns:220px 1fr; gap:28px; align-items:center;
+  }
+  @media(max-width:700px){ .vuln-result{ grid-template-columns:1fr; justify-items:center; } }
+  .reco-list{ display:flex; flex-direction:column; gap:8px; }
+  .reco{
+    font-size:13px; color:var(--text); border-left:2px solid var(--amber);
+    padding:8px 12px; background:#080c12; border-radius:0 8px 8px 0;
+  }
+
+  /* ---------- threat guide ---------- */
+  .threat-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+  @media(max-width:900px){ .threat-grid{ grid-template-columns:repeat(2,1fr); } }
+  @media(max-width:600px){ .threat-grid{ grid-template-columns:1fr; } }
+  .t-icon{ font-size:26px; margin-bottom:14px; display:inline-block; }
+  .t-card h3{ font-family:var(--font-display); font-size:16px; margin-bottom:8px; }
+  .t-card p{ color:var(--muted); font-size:13.5px; line-height:1.6; margin-bottom:12px; }
+  .t-tip{ font-family:var(--font-mono); font-size:11.5px; color:var(--cyan); border-top:1px dashed var(--line); padding-top:10px; }
+
+  /* ---------- practices ---------- */
+  .practice-list{ display:flex; flex-direction:column; gap:12px; }
+  .practice-item{
+    display:flex; gap:14px; align-items:flex-start;
+    border:1px solid var(--line); border-radius:10px; padding:16px 18px; background:#080c12;
+  }
+  .practice-item .check{
+    width:24px; height:24px; border-radius:6px; flex-shrink:0;
+    display:grid; place-items:center; font-size:13px; color:#04070a;
+    background:var(--lime); box-shadow:0 0 10px rgba(57,255,136,0.35);
+  }
+  .practice-item p{ font-size:14px; color:var(--text); line-height:1.55; }
+  .practice-item p b{ color:var(--lime); }
+
+  /* ---------- methodology ---------- */
+  .method-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+  @media(max-width:900px){ .method-grid{ grid-template-columns:repeat(2,1fr); } }
+  @media(max-width:520px){ .method-grid{ grid-template-columns:1fr; } }
+  .m-num{ font-family:var(--font-display); font-size:12px; color:var(--magenta); letter-spacing:1px; margin-bottom:10px; }
+  .m-card h3{ font-family:var(--font-display); font-size:15px; margin-bottom:8px; }
+  .m-card p{ color:var(--muted); font-size:13px; line-height:1.6; }
+
+  footer{
+    border-top:1px solid var(--line); padding:34px clamp(18px,4vw,48px);
+    text-align:center; color:var(--muted); font-size:13px; font-family:var(--font-mono);
+  }
+  footer .fdot{ color:var(--lime); }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }
+  }
+
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, .vuln-q:focus-within{
+    outline:2px solid var(--cyan); outline-offset:2px;
+  }
+
+  @media(max-width:760px){
+    nav{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div class="glow-orb one"></div>
+<div class="glow-orb two"></div>
+<div class="glow-orb three"></div>
+<div class="grid-overlay"></div>
+<div class="scanlines"></div>
+
+<header>
+  <div class="logo">
+    <div class="mark">CG</div>
+    CipherGuard <span class="status-dot" title="systems nominal"></span>
+  </div>
+  <nav>
+    <a href="#checker">Password Checker</a>
+    <a href="#detection">Threat Detection</a>
+    <a href="#vulnerability">Vulnerability Scan</a>
+    <a href="#threats">Threat Guide</a>
+    <a href="#practices">Best Practices</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- HERO -->
+  <section class="hero wrap">
+    <div class="eyebrow">● Client-side security console</div>
+    <h1>See exactly how exposed <br class="br-desktop"><span class="accent">your digital identity</span> really is.</h1>
+    <p class="sub">CipherGuard analyzes password strength, flags phishing signals in real time, and scores your personal security posture — all inside your browser. Nothing you type is ever sent, stored, or logged.</p>
+    <div class="badge-row">
+      <span class="badge">◆ 100% client-side</span>
+      <span class="badge">◆ zero network calls</span>
+      <span class="badge">◆ zero data retention</span>
+    </div>
+  </section>
+
+  <!-- 01 PASSWORD CHECKER -->
+  <section class="section" id="checker">
+    <div class="wrap">
+      <div class="eyebrow">01 — Live Analysis</div>
+      <h2>Password Strength Checker</h2>
+      <p class="lede">Type a password below. Length, character variety, common patterns, and estimated crack time are evaluated instantly, entirely on-device.</p>
+
+      <div class="checker-grid">
+        <div class="rgb-panel">
+          <div class="inner">
+            <div class="pw-input-wrap">
+              <input type="password" id="pw-input" placeholder="Enter a password to analyze" autocomplete="off" spellcheck="false">
+              <button class="toggle-vis" id="pw-toggle">SHOW</button>
+            </div>
+
+            <div class="strength-meter" id="strength-meter">
+              <div class="seg"></div><div class="seg"></div><div class="seg"></div><div class="seg"></div><div class="seg"></div>
+            </div>
+            <div class="strength-label-row">
+              <span class="strength-label" id="strength-label" style="color:var(--muted)">Enter a password</span>
+              <span class="entropy-val" id="entropy-val">entropy: — bits</span>
+            </div>
+
+            <div class="checks-grid" id="checks-grid">
+              <div class="chk" data-k="len"><span class="k">Length</span><span class="v">0</span></div>
+              <div class="chk" data-k="upper"><span class="k">Uppercase</span><span class="v">NO</span></div>
+              <div class="chk" data-k="lower"><span class="k">Lowercase</span><span class="v">NO</span></div>
+              <div class="chk" data-k="num"><span class="k">Numbers</span><span class="v">NO</span></div>
+              <div class="chk" data-k="sym"><span class="k">Symbols</span><span class="v">NO</span></div>
+              <div class="chk" data-k="common"><span class="k">Common List</span><span class="v">CLEAR</span></div>
+              <div class="chk" data-k="seq"><span class="k">Sequences</span><span class="v">CLEAR</span></div>
+              <div class="chk" data-k="rep"><span class="k">Repeats</span><span class="v">CLEAR</span></div>
+              <div class="chk" data-k="rgb-slot" style="visibility:hidden"></div>
+            </div>
+
+            <div class="feedback-box" id="feedback-box">Start typing above to see personalized feedback.</div>
+
+            <table class="crack-table">
+              <thead>
+                <tr><th>Attack scenario</th><th>Guesses / sec</th><th>Estimated time</th></tr>
+              </thead>
+              <tbody id="crack-body">
+                <tr><td>Online, rate-limited login</td><td>~100/s</td><td class="time">—</td></tr>
+                <tr><td>Offline, slow hash (bcrypt)</td><td>~10K/s</td><td class="time">—</td></tr>
+                <tr><td>Offline, fast hash + GPU</td><td>~10B/s</td><td class="time">—</td></tr>
+                <tr><td>Large-scale cluster attack</td><td>~10T/s</td><td class="time">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:15px;margin-bottom:6px;">Generate a strong password</h3>
+          <p style="color:var(--muted);font-size:13px;margin-bottom:14px;">Cryptographically randomized using your browser's secure RNG.</p>
+          <div class="gen-row">
+            <label style="font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:nowrap;">Length: <b id="gen-len-val" style="color:var(--cyan)">18</b></label>
+            <input type="range" id="gen-len" min="8" max="40" value="18">
+          </div>
+          <div class="gen-row" style="margin-top:12px;">
+            <button class="btn btn-primary" id="gen-btn" style="flex:1;padding:0;border-radius:9px;"><span>Generate</span></button>
+            <button class="btn btn-ghost" id="gen-copy">Copy</button>
+          </div>
+          <div id="gen-output">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 THREAT DETECTION -->
+  <section class="section" id="detection">
+    <div class="wrap">
+      <div class="eyebrow">02 — Heuristic Scan</div>
+      <h2>Threat &amp; Phishing Detection</h2>
+      <p class="lede">Paste a URL, email sender, or message text. CipherGuard runs it through a local heuristic engine that flags the same red flags analysts look for — no data ever leaves this tab.</p>
+
+      <div class="rgb-panel slow">
+        <div class="inner">
+          <div class="analyzer">
+            <textarea id="threat-input" placeholder="Paste a suspicious link, email address, or message here — e.g. http://paypal-secure-login.verify-account.info/reset?id=44231"></textarea>
+            <div class="gen-row">
+              <button class="btn btn-primary" id="scan-btn" style="padding:0;border-radius:9px;"><span>Run Scan</span></button>
+              <button class="btn btn-ghost" id="scan-clear">Clear</button>
+              <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--muted);margin-left:auto;">engine: local-heuristics-v1</span>
+            </div>
+          </div>
+
+          <div class="risk-gauge-row">
+            <div class="gauge-wrap">
+              <svg width="200" height="200" viewBox="0 0 200 200">
+                <circle class="gauge-bg" cx="100" cy="100" r="82"></circle>
+                <circle class="gauge-fg" id="threat-gauge" cx="100" cy="100" r="82" stroke="#39ff88" stroke-dasharray="0 515"></circle>
+              </svg>
+              <div class="gauge-center">
+                <span class="num" id="threat-score">0</span>
+                <span class="lbl" id="threat-level">No Input</span>
+              </div>
+            </div>
+            <div class="signal-list" id="signal-list">
+              <div class="signal"><span class="dot clear"></span><span class="txt">Paste content above and run a scan to see signal breakdown.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 VULNERABILITY ASSESSMENT -->
+  <section class="section" id="vulnerability">
+    <div class="wrap">
+      <div class="eyebrow">03 — Self Assessment</div>
+      <h2>Personal Vulnerability Assessment</h2>
+      <p class="lede">Check every box that's true for you right now. This builds a personal exposure score and a prioritized list of fixes — nothing is submitted anywhere.</p>
+
+      <div class="card" style="padding:32px;">
+        <div class="vuln-grid" id="vuln-grid">
+          <!-- injected by JS -->
+        </div>
+
+        <div class="vuln-result">
+          <div class="gauge-wrap">
+            <svg width="200" height="200" viewBox="0 0 200 200">
+              <circle class="gauge-bg" cx="100" cy="100" r="82"></circle>
+              <circle class="gauge-fg" id="vuln-gauge" cx="100" cy="100" r="82" stroke="#39ff88" stroke-dasharray="0 515"></circle>
+            </svg>
+            <div class="gauge-center">
+              <span class="num" id="vuln-score">0</span>
+              <span class="lbl" id="vuln-level">Exposure</span>
+            </div>
+          </div>
+          <div class="reco-list" id="reco-list">
+            <div class="reco">Check the boxes above that apply to you to generate your recommendations.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 THREAT GUIDE -->
+  <section class="section" id="threats">
+    <div class="wrap">
+      <div class="eyebrow">04 — Awareness</div>
+      <h2>Common Cyber Threats to Know</h2>
+      <p class="lede">Strong passwords are one layer of defense. Understanding how attackers actually operate is the other.</p>
+
+      <div class="threat-grid">
+        <div class="card t-card">
+          <span class="t-icon">🎣</span>
+          <h3>Phishing</h3>
+          <p>Fraudulent emails, texts, or websites designed to trick you into typing your credentials into a fake login page.</p>
+          <div class="t-tip">TIP: Check the sender address and URL before entering any password.</div>
+        </div>
+        <div class="card t-card">
+          <span class="t-icon">🦠</span>
+          <h3>Malware &amp; Keyloggers</h3>
+          <p>Malicious software that can silently record keystrokes, steal saved credentials, or take control of a device.</p>
+          <div class="t-tip">TIP: Keep your OS and apps updated, and avoid unknown downloads.</div>
+        </div>
+        <div class="card t-card">
+          <span class="t-icon">🔓</span>
+          <h3>Brute-Force &amp; Credential Stuffing</h3>
+          <p>Automated tools that guess passwords rapidly, or reuse credentials leaked from other breached sites.</p>
+          <div class="t-tip">TIP: Use a unique, long password for every account you own.</div>
+        </div>
+        <div class="card t-card">
+          <span class="t-icon">🕵️</span>
+          <h3>Identity Theft</h3>
+          <p>Stolen personal information used to impersonate you, open accounts, or access sensitive services.</p>
+          <div class="t-tip">TIP: Monitor account activity and enable login alerts where possible.</div>
+        </div>
+        <div class="card t-card">
+          <span class="t-icon">🔒</span>
+          <h3>Ransomware</h3>
+          <p>Malicious software that encrypts your files and demands payment to restore access.</p>
+          <div class="t-tip">TIP: Keep regular backups that are disconnected from your main device.</div>
+        </div>
+        <div class="card t-card">
+          <span class="t-icon">🎭</span>
+          <h3>Social Engineering</h3>
+          <p>Manipulating a person — not a system — into revealing information or bypassing security steps.</p>
+          <div class="t-tip">TIP: Verify identity independently before sharing anything sensitive.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 BEST PRACTICES -->
+  <section class="section" id="practices">
+    <div class="wrap">
+      <div class="eyebrow">05 — Best Practices</div>
+      <h2>A Practical Password Checklist</h2>
+      <p class="lede">Small habits that meaningfully reduce your risk of being compromised.</p>
+
+      <div class="practice-list">
+        <div class="practice-item"><div class="check">✓</div><p><b>Use a unique password</b> for every account — reuse means one leak compromises many.</p></div>
+        <div class="practice-item"><div class="check">✓</div><p><b>Enable multi-factor authentication (MFA)</b> everywhere it's offered.</p></div>
+        <div class="practice-item"><div class="check">✓</div><p><b>Use a password manager</b> so you never need to memorize or reuse passwords.</p></div>
+        <div class="practice-item"><div class="check">✓</div><p><b>Avoid personal info</b> like names, birthdays, or pet names in passwords.</p></div>
+        <div class="practice-item"><div class="check">✓</div><p><b>Prefer passphrases</b> — several random words are long, strong, and memorable.</p></div>
+        <div class="practice-item"><div class="check">✓</div><p><b>Change compromised passwords immediately</b> after any breach notification.</p></div>
+        <div class="practice-item"><div class="check">✓</div><p><b>Never share passwords</b> over email, chat, or phone — legitimate services won't ask.</p></div>
+        <div class="practice-item"><div class="check">✓</div><p><b>Check for breaches</b> periodically using a reputable breach-monitoring service.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 METHODOLOGY -->
+  <section class="section" id="method">
+    <div class="wrap">
+      <div class="eyebrow">06 — How It Works</div>
+      <h2>Scoring Methodology</h2>
+      <p class="lede">How CipherGuard turns a password, a message, or a habit list into a score — entirely in the browser.</p>
+
+      <div class="method-grid">
+        <div class="card m-card"><div class="m-num">01</div><h3>Composition Check</h3><p>Measures length and checks for lowercase, uppercase, digit, and symbol character classes.</p></div>
+        <div class="card m-card"><div class="m-num">02</div><h3>Pattern Detection</h3><p>Flags common passwords, keyboard sequences (e.g. "qwerty"), and repeated characters.</p></div>
+        <div class="card m-card"><div class="m-num">03</div><h3>Entropy Estimate</h3><p>Calculates bits of entropy from character pool size and length to model guess difficulty.</p></div>
+        <div class="card m-card"><div class="m-num">04</div><h3>Crack-Time Modeling</h3><p>Projects estimated crack time across four realistic attacker capability scenarios.</p></div>
+        <div class="card m-card"><div class="m-num">05</div><h3>Signal Heuristics</h3><p>Scans links and text for IP-based hosts, lookalike domains, shorteners, and urgency language.</p></div>
+        <div class="card m-card"><div class="m-num">06</div><h3>Risk Scoring</h3><p>Weights each triggered signal and converts the total into a Low → Critical risk band.</p></div>
+        <div class="card m-card"><div class="m-num">07</div><h3>Posture Checklist</h3><p>Converts self-reported habits into a weighted personal exposure score.</p></div>
+        <div class="card m-card"><div class="m-num">08</div><h3>Prioritized Fixes</h3><p>Surfaces the highest-impact recommendations first, based on your specific gaps.</p></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <span class="fdot">●</span> CipherGuard — built as a client-side password security &amp; cyber awareness project. No data leaves your browser.
+</footer>
+
+<script>
+/* ================= MATRIX BACKGROUND ================= */
+(function(){
+  const canvas = document.getElementById('matrix');
+  const ctx = canvas.getContext('2d');
+  let w, h, cols, drops;
+  const chars = 'アイウエオカキクケコサシスセソ01{}<>/#$%&';
+  function resize(){
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+    cols = Math.floor(w / 18);
+    drops = new Array(cols).fill(1);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  const colors = ['#00f0ff','#ff2ee6','#39ff88','#4d7bff'];
+  function draw(){
+    ctx.fillStyle = 'rgba(5,7,10,0.08)';
+    ctx.fillRect(0,0,w,h);
+    ctx.font = '15px monospace';
+    for(let i=0;i<drops.length;i++){
+      const ch = chars[Math.floor(Math.random()*chars.length)];
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillText(ch, i*18, drops[i]*18);
+      if(drops[i]*18 > h && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    }
+  }
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    setInterval(draw, 60);
+  }
+})();
+
+/* ================= PASSWORD CHECKER ================= */
+(function(){
+  const input = document.getElementById('pw-input');
+  const toggle = document.getElementById('pw-toggle');
+  const meter = document.querySelectorAll('#strength-meter .seg');
+  const label = document.getElementById('strength-label');
+  const entropyVal = document.getElementById('entropy-val');
+  const feedbackBox = document.getElementById('feedback-box');
+  const crackBody = document.querySelectorAll('#crack-body .time');
+
+  const COMMON = ['123456','password','123456789','12345678','12345','qwerty','abc123','password1',
+    'iloveyou','admin','welcome','monkey','letmein','football','111111','1234567','dragon',
+    'master','login','princess','sunshine','passw0rd','trustno1','000000','123123'];
+
+  const SEQUENCES = ['0123456789','abcdefghijklmnopqrstuvwxyz','qwertyuiop','asdfghjkl','zxcvbnm'];
+
+  function hasSequence(pw){
+    const low = pw.toLowerCase();
+    for(const seq of SEQUENCES){
+      for(let i=0;i<=seq.length-3;i++){
+        const chunk = seq.substring(i,i+3);
+        const rev = chunk.split('').reverse().join('');
+        if(low.includes(chunk) || low.includes(rev)) return true;
+      }
+    }
+    return false;
+  }
+
+  function hasRepeat(pw){
+    return /(.)\1\1/.test(pw);
+  }
+
+  function poolSize(pw){
+    let pool = 0;
+    if(/[a-z]/.test(pw)) pool += 26;
+    if(/[A-Z]/.test(pw)) pool += 26;
+    if(/[0-9]/.test(pw)) pool += 10;
+    if(/[^a-zA-Z0-9]/.test(pw)) pool += 33;
+    return pool || 1;
+  }
+
+  function entropy(pw){
+    if(!pw) return 0;
+    return +(pw.length * Math.log2(poolSize(pw))).toFixed(1);
+  }
+
+  function fmtTime(seconds){
+    if(seconds < 1) return 'instant';
+    const units = [
+      ['centuries', 3153600000],
+      ['years', 31536000],
+      ['days', 86400],
+      ['hours', 3600],
+      ['minutes', 60],
+      ['seconds', 1]
+    ];
+    for(const [name, secs] of units){
+      if(seconds >= secs){
+        const val = seconds / secs;
+        if(val > 1e6) return '>1M ' + name;
+        return Math.round(val).toLocaleString() + ' ' + name;
+      }
+    }
+    return 'instant';
+  }
+
+  function updateChecks(pw){
+    const set = (k, val, ok) => {
+      const el = document.querySelector('.chk[data-k="'+k+'"]');
+      el.querySelector('.v').textContent = val;
+      el.classList.toggle('ok', ok);
+      el.classList.toggle('bad', !ok);
+    };
+    set('len', pw.length, pw.length >= 12);
+    set('upper', /[A-Z]/.test(pw) ? 'YES' : 'NO', /[A-Z]/.test(pw));
+    set('lower', /[a-z]/.test(pw) ? 'YES' : 'NO', /[a-z]/.test(pw));
+    set('num', /[0-9]/.test(pw) ? 'YES' : 'NO', /[0-9]/.test(pw));
+    set('sym', /[^a-zA-Z0-9]/.test(pw) ? 'YES' : 'NO', /[^a-zA-Z0-9]/.test(pw));
+    const isCommon = COMMON.includes(pw.toLowerCase());
+    set('common', isCommon ? 'FOUND' : 'CLEAR', !isCommon);
+    const seq = hasSequence(pw);
+    set('seq', seq ? 'FOUND' : 'CLEAR', !seq);
+    const rep = hasRepeat(pw);
+    set('rep', rep ? 'FOUND' : 'CLEAR', !rep);
+    return { isCommon, seq, rep };
+  }
+
+  function scorePassword(pw){
+    if(!pw) return 0;
+    const e = entropy(pw);
+    const { isCommon, seq, rep } = updateChecks(pw);
+    let score = Math.min(100, Math.round((e / 90) * 100));
+    if(isCommon) score = Math.min(score, 8);
+    if(seq) score -= 15;
+    if(rep) score -= 10;
+    if(pw.length < 8) score = Math.min(score, 25);
+    return Math.max(0, Math.min(100, score));
+  }
+
+  const bands = [
+    { max: 20, label: 'Very Weak', color: '#ff3b5c' },
+    { max: 40, label: 'Weak', color: '#ff7a2e' },
+    { max: 60, label: 'Fair', color: '#ffb020' },
+    { max: 80, label: 'Strong', color: '#4d7bff' },
+    { max: 101, label: 'Very Strong', color: '#39ff88' }
+  ];
+
+  function render(){
+    const pw = input.value;
+    const e = entropy(pw);
+    entropyVal.textContent = 'entropy: ' + e + ' bits';
+    const score = scorePassword(pw);
+    const band = bands.find(b => score <= b.max) || bands[bands.length-1];
+
+    meter.forEach((seg, i) => {
+      const threshold = (i+1) * 20;
+      seg.style.background = score >= threshold ? band.color : '#131a24';
+      seg.style.boxShadow = score >= threshold ? '0 0 8px '+band.color : 'none';
+    });
+
+    label.textContent = pw ? band.label : 'Enter a password';
+    label.style.color = pw ? band.color : 'var(--muted)';
+
+    // feedback
+    if(!pw){
+      feedbackBox.innerHTML = 'Start typing above to see personalized feedback.';
+    } else {
+      const tips = [];
+      if(pw.length < 12) tips.push('Increase length to at least 12 characters — length matters more than complexity.');
+      if(!/[A-Z]/.test(pw)) tips.push('Add uppercase letters to widen the character pool.');
+      if(!/[0-9]/.test(pw)) tips.push('Include numbers to increase entropy.');
+      if(!/[^a-zA-Z0-9]/.test(pw)) tips.push('Include a symbol such as ! @ # or % .');
+      if(hasSequence(pw)) tips.push('Avoid keyboard or alphabetical sequences like "qwerty" or "abcd".');
+      if(hasRepeat(pw)) tips.push('Avoid repeating the same character three or more times in a row.');
+      if(COMMON.includes(pw.toLowerCase())) tips.push('This exact password appears on breach/common password lists — change it immediately if in use.');
+      if(tips.length === 0){
+        feedbackBox.innerHTML = '<b style="color:var(--lime)">Excellent.</b> This password shows strong length, character variety, and no detectable patterns.';
+      } else {
+        feedbackBox.innerHTML = '<ul>' + tips.map(t => '<li>'+t+'</li>').join('') + '</ul>';
+      }
+    }
+
+    // crack time table
+    const rates = [100, 10000, 10000000000, 10000000000000];
+    const guesses = Math.pow(2, e);
+    crackBody.forEach((cell, i) => {
+      cell.textContent = pw ? fmtTime(guesses / rates[i] / 2) : '—';
+    });
+  }
+
+  input.addEventListener('input', render);
+  toggle.addEventListener('click', () => {
+    const isPw = input.type === 'password';
+    input.type = isPw ? 'text' : 'password';
+    toggle.textContent = isPw ? 'HIDE' : 'SHOW';
+  });
+
+  // generator
+  const genLen = document.getElementById('gen-len');
+  const genLenVal = document.getElementById('gen-len-val');
+  const genOut = document.getElementById('gen-output');
+  genLen.addEventListener('input', () => genLenVal.textContent = genLen.value);
+  document.getElementById('gen-btn').addEventListener('click', () => {
+    const len = +genLen.value;
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*()-_=+';
+    const arr = new Uint32Array(len);
+    crypto.getRandomValues(arr);
+    let out = '';
+    for(let i=0;i<len;i++) out += chars[arr[i] % chars.length];
+    genOut.textContent = out;
+  });
+  document.getElementById('gen-copy').addEventListener('click', () => {
+    if(genOut.textContent !== '—'){
+      navigator.clipboard.writeText(genOut.textContent).catch(()=>{});
+    }
+  });
+
+  render();
+})();
+
+/* ================= THREAT / PHISHING DETECTION ================= */
+(function(){
+  const input = document.getElementById('threat-input');
+  const scanBtn = document.getElementById('scan-btn');
+  const clearBtn = document.getElementById('scan-clear');
+  const gauge = document.getElementById('threat-gauge');
+  const scoreEl = document.getElementById('threat-score');
+  const levelEl = document.getElementById('threat-level');
+  const signalList = document.getElementById('signal-list');
+
+  const SHORTENERS = ['bit.ly','tinyurl.com','goo.gl','t.co','ow.ly','is.gd','buff.ly','rebrand.ly','cutt.ly'];
+  const URGENCY_WORDS = ['verify your account','urgent','suspended','confirm your identity','act now','limited time',
+    'click here immediately','unusual activity','your account will be','password expired','claim your','winner','congratulations you'];
+
+  function analyze(text){
+    const signals = [];
+    let score = 0;
+    const t = text.trim();
+    if(!t) return { score: 0, signals: [] };
+
+    // try to extract a URL-ish token
+    const urlMatch = t.match(/https?:\/\/[^\s]+/i) || t.match(/[a-z0-9-]+\.[a-z]{2,}(\/[^\s]*)?/i);
+    const candidate = urlMatch ? urlMatch[0] : null;
+
+    let host = null;
+    if(candidate){
+      try{
+        const withProto = candidate.startsWith('http') ? candidate : 'http://' + candidate;
+        host = new URL(withProto).hostname;
+      }catch(e){ host = null; }
+    }
+
+    // not https
+    if(candidate && !/^https:\/\//i.test(candidate)){
+      score += 12; signals.push({ hit:true, msg:'Link does not use HTTPS.' });
+    } else if(candidate){
+      signals.push({ hit:false, msg:'Uses HTTPS.' });
+    }
+
+    // IP address as host
+    if(host && /^\d{1,3}(\.\d{1,3}){3}$/.test(host)){
+      score += 30; signals.push({ hit:true, msg:'Host is a raw IP address, not a domain — a strong phishing indicator.' });
+    }
+
+    // @ symbol trick
+    if(candidate && candidate.includes('@')){
+      score += 25; signals.push({ hit:true, msg:'Contains "@" — browsers treat everything before it as ignorable, hiding the real destination.' });
+    }
+
+    // excessive subdomains
+    if(host){
+      const dots = (host.match(/\./g) || []).length;
+      if(dots >= 3){
+        score += 18; signals.push({ hit:true, msg:'Unusually many subdomains ('+host+') — often used to imitate a trusted brand.' });
+      }
+    }
+
+    // url shortener
+    if(host && SHORTENERS.some(s => host.includes(s))){
+      score += 15; signals.push({ hit:true, msg:'Uses a URL shortener, which hides the true destination.' });
+    }
+
+    // hyphen-heavy domain (brand-secure-login.info style)
+    if(host && (host.match(/-/g) || []).length >= 2){
+      score += 12; signals.push({ hit:true, msg:'Domain has multiple hyphens, a common trick to mimic a legitimate brand name.' });
+    }
+
+    // suspicious TLDs commonly abused
+    if(host && /\.(zip|top|xyz|tk|gq|work|country|click)$/i.test(host)){
+      score += 10; signals.push({ hit:true, msg:'Uses a top-level domain frequently abused for throwaway phishing sites.' });
+    }
+
+    // urgency / social-engineering language
+    const lower = t.toLowerCase();
+    const matchedPhrases = URGENCY_WORDS.filter(w => lower.includes(w));
+    if(matchedPhrases.length){
+      score += Math.min(30, matchedPhrases.length * 10);
+      signals.push({ hit:true, msg:'Contains urgency / pressure language ('+matchedPhrases.length+' phrase'+(matchedPhrases.length>1?'s':'')+') typical of social engineering.' });
+    }
+
+    // request for credentials directly in text
+    if(/(enter|confirm|update).{0,20}(password|pin|otp|card number|ssn)/i.test(t)){
+      score += 20; signals.push({ hit:true, msg:'Directly asks for a password, PIN, or sensitive credential.' });
+    }
+
+    // mismatched display text vs link (basic heuristic: mentions a well-known brand but domain doesn't match)
+    const brands = ['paypal','amazon','netflix','apple','microsoft','google','bank','instagram','facebook'];
+    const mentionedBrand = brands.find(b => lower.includes(b));
+    if(mentionedBrand && host && !host.includes(mentionedBrand)){
+      score += 20; signals.push({ hit:true, msg:'Mentions "'+mentionedBrand+'" but the link domain does not belong to that brand.' });
+    }
+
+    if(signals.length === 0){
+      signals.push({ hit:false, msg:'No common phishing signals detected in this heuristic pass.' });
+    }
+
+    return { score: Math.min(100, score), signals };
+  }
+
+  function bandFor(score){
+    if(score === 0) return { label: 'No Input', color: '#7c8aa0' };
+    if(score < 20) return { label: 'Low Risk', color: '#39ff88' };
+    if(score < 45) return { label: 'Moderate', color: '#ffb020' };
+    if(score < 70) return { label: 'High Risk', color: '#ff7a2e' };
+    return { label: 'Critical', color: '#ff3b5c' };
+  }
+
+  function renderResult(result){
+    const band = bandFor(result.score);
+    const circumference = 2 * Math.PI * 82;
+    const filled = (result.score/100) * circumference;
+    gauge.setAttribute('stroke-dasharray', filled + ' ' + circumference);
+    gauge.setAttribute('stroke', band.color);
+    gauge.style.filter = 'drop-shadow(0 0 6px ' + band.color + ')';
+    scoreEl.textContent = result.score;
+    scoreEl.style.color = band.color;
+    levelEl.textContent = band.label;
+
+    signalList.innerHTML = result.signals.map(s => (
+      '<div class="signal"><span class="dot '+(s.hit?'hit':'clear')+'"></span><span class="txt">'+s.msg+'</span></div>'
+    )).join('');
+  }
+
+  scanBtn.addEventListener('click', () => {
+    const result = analyze(input.value);
+    renderResult(result);
+  });
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    renderResult({ score: 0, signals: [{hit:false, msg:'Paste content above and run a scan to see signal breakdown.'}] });
+  });
+})();
+
+/* ================= VULNERABILITY SELF-ASSESSMENT ================= */
+(function(){
+  const questions = [
+    { id:'reuse', w:18, text:'I reuse the same password across more than one account.' },
+    { id:'nomfa', w:16, text:'I don\'t use multi-factor authentication (MFA) on my main email.' },
+    { id:'nomanager', w:10, text:'I don\'t use a password manager.' },
+    { id:'oldos', w:10, text:'My OS or browser hasn\'t been updated in the last month.' },
+    { id:'publicwifi', w:8, text:'I regularly log into accounts on public/open Wi-Fi without a VPN.' },
+    { id:'clicklinks', w:10, text:'I sometimes click links in unexpected emails or texts before checking them.' },
+    { id:'nobreachcheck', w:8, text:'I\'ve never checked whether my email appears in a data breach.' },
+    { id:'sharepw', w:12, text:'I\'ve shared a password with someone via chat, email, or phone.' },
+    { id:'oldpw', w:8, text:'I haven\'t changed my main passwords in over a year.' },
+  ];
+
+  const grid = document.getElementById('vuln-grid');
+  grid.innerHTML = questions.map(q => (
+    '<label class="vuln-q"><input type="checkbox" data-w="'+q.w+'" id="vq-'+q.id+'"><span class="q-txt">'+q.text+'<span class="q-weight">weight '+q.w+'</span></span></label>'
+  )).join('');
+
+  const gauge = document.getElementById('vuln-gauge');
+  const scoreEl = document.getElementById('vuln-score');
+  const levelEl = document.getElementById('vuln-level');
+  const recoList = document.getElementById('reco-list');
+
+  const RECOS = {
+    reuse: 'Give every account a unique password — a manager makes this painless.',
+    nomfa: 'Turn on MFA (authenticator app, not SMS if possible) on your email first — it\'s your account-recovery hub.',
+    nomanager: 'Adopt a password manager so unique, long passwords stop being a memory problem.',
+    oldos: 'Update your OS and browser now; many patches close actively-exploited holes.',
+    publicwifi: 'Avoid signing into sensitive accounts on open Wi-Fi, or use a trusted VPN.',
+    clicklinks: 'Pause before clicking — hover to preview the real URL, or run it through the Threat Detection scan above.',
+    nobreachcheck: 'Check your email against a reputable breach-monitoring service periodically.',
+    sharepw: 'Stop sharing passwords over chat/email — use secure sharing features in a password manager if needed.',
+    oldpw: 'Rotate your most sensitive passwords (email, banking) at least yearly, and immediately after any breach alert.'
+  };
+
+  function bandFor(score){
+    if(score === 0) return { label:'Minimal', color:'#39ff88' };
+    if(score < 25) return { label:'Low Exposure', color:'#39ff88' };
+    if(score < 50) return { label:'Moderate', color:'#ffb020' };
+    if(score < 75) return { label:'High Exposure', color:'#ff7a2e' };
+    return { label:'Critical', color:'#ff3b5c' };
+  }
+
+  function update(){
+    let score = 0;
+    const hits = [];
+    questions.forEach(q => {
+      const box = document.getElementById('vq-'+q.id);
+      if(box.checked){ score += q.w; hits.push(q.id); }
+    });
+    score = Math.min(100, score);
+    const band = bandFor(score);
+    const circumference = 2 * Math.PI * 82;
+    const filled = (score/100) * circumference;
+    gauge.setAttribute('stroke-dasharray', filled + ' ' + circumference);
+    gauge.setAttribute('stroke', band.color);
+    gauge.style.filter = 'drop-shadow(0 0 6px ' + band.color + ')';
+    scoreEl.textContent = score;
+    scoreEl.style.color = band.color;
+    levelEl.textContent = band.label;
+
+    if(hits.length === 0){
+      recoList.innerHTML = '<div class="reco" style="border-left-color:var(--lime)">No gaps flagged — keep up the strong habits.</div>';
+    } else {
+      const sorted = hits
+        .map(id => questions.find(q => q.id === id))
+        .sort((a,b) => b.w - a.w)
+        .slice(0,5);
+      recoList.innerHTML = sorted.map(q => '<div class="reco">'+RECOS[q.id]+'</div>').join('');
+    }
+  }
+
+  grid.addEventListener('change', update);
+  update();
+})();
+</script>
+</body>
+</html>
